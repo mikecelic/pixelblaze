@@ -1,0 +1,61 @@
+/*
+  Fall Breeze – Deep
+  Same structure as your Fall Breeze, but with deeper/darker colors
+  and true 100ms white twinkles.
+
+  Changes:
+  - sparkleDuration -> 100 (matches comment)
+  - Lower overall brightness, add gentle breathing
+  - Higher baseline saturation with small modulation
+  - Slightly stronger palette shaping (bloom^2)
+*/
+
+export var t = 0
+var frequency = 3
+var sparkleChance = 0.0025     // Fewer twinkles to keep the scene moody
+var sparkleDuration = 100      // True 100ms white twinkles
+var timers = array(pixelCount) // Timer per pixel for sparkle tracking
+
+// Fall palette hues (approx)
+var H_RED = 0.02
+var H_PUMPKIN = 0.08
+var H_GOLD = 0.12
+
+export function beforeRender(delta) {
+  t = (t + delta / 30000) % 1
+
+  for (i = 0; i < pixelCount; i++) {
+    timers[i] -= delta
+    if (timers[i] <= 0 && random(1) < sparkleChance) {
+      timers[i] = sparkleDuration
+    }
+  }
+}
+
+export function render(index) {
+  f = frequency * index / pixelCount
+
+  // Soft blooming background (same idea, but bias the blend to deepen tones)
+  baseBloom = wave(f + t) * triangle(f * 2 - t * 2) // 0..1
+  bloom = baseBloom * baseBloom // square to emphasize ends (richer transitions)
+
+  // First blend between red and pumpkin using bloom (0..1)
+  hue12 = H_RED * (1 - bloom) + H_PUMPKIN * bloom
+
+  // Then steer toward gold with a slow waveform; keep it gentle
+  mixGold = wave(f * 0.7 - t * 1.3) // 0..1
+  hue = hue12 * (1 - mixGold) + H_GOLD * mixGold
+
+  // Deeper look: push saturation high with a small modulation
+  sat = 0.9 + 0.1 * triangle(f - t) // stays in [0.9..1.0]
+
+  // Darker baseline with a soft “breathing” roll
+  // Range ~ [0.25 .. 0.65]
+  brightness = 0.25 + 0.4 * wave(f * 0.45 + t * 1.6)
+
+  if (timers[index] > 0) {
+    hsv(0, 0, 1) // brief white twinkle (100ms)
+  } else {
+    hsv(hue, sat, brightness)
+  }
+}
