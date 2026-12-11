@@ -1,0 +1,68 @@
+/*
+  January 5: Northern Lights
+  Slow curtains of green light drift along the string, bunching up and
+  spreading out, with patches that shade into blue and violet. A few stars
+  twinkle through. Written for one long string of LEDs.
+
+  Built from the tools in the example patterns: wave() functions of
+  different sizes ride on two slow clocks with different intervals, and
+  feeding one wave into another bends the curtains.
+*/
+
+// How many pixels make one "bulb". Odd numbers look best.
+// Use 1 if your LEDs are separate bulbs spaced apart, 3 or 5 if they sit close together on a strip.
+var bulbSize = 3
+
+var speed = 1    // Animation speed
+var sparkle = .1 // How many of the pixels take turns twinkling as stars
+var t1 = 0, t2 = 0
+var slow1 = 0, slow2 = 0
+
+// Far left is normal speed, far right is 2.5 times faster
+export function sliderSpeed(x) { speed = 1 + 1.5 * x }
+
+// Far left is a scattering of stars, far right is every pixel twinkling
+export function sliderSparkle(x) { sparkle = .1 + .9 * x }
+
+export function beforeRender(delta) {
+  // Accumulate two clocks that loop 0..1 at different rates (these run the stars)
+  t1 = (t1 + delta * speed / 8000) % 1 // About every 8 seconds
+  t2 = (t2 + delta * speed / 3000) % 1 // About every 3 seconds
+
+  // And two much slower ones for the lights themselves. Dividing in two steps
+  // keeps every number small enough for Pixelblaze, which tops out near 32,767.
+  slow1 = (slow1 + delta * speed / 1000 / 40) % 1 // About every 40 seconds
+  slow2 = (slow2 + delta * speed / 1000 / 27) % 1 // About every 27 seconds
+}
+
+export function render(index) {
+  f = (index + .5) / bulbSize // This pixel's position, counted in bulbs
+
+  swell = wave(f / 80 + slow1)                 // A wide, slow swell
+  curtain = wave(f / 30 - slow2 + swell)       // Curtains that bunch up and spread out as the swell passes
+  ripple = wave(f / 11 + slow1 * 2 + curtain)  // Finer ripples running through the curtains
+
+  // Mostly green. Where two slow waves peak together, it shades into blue and violet.
+  h = .33 + .45 * swell * wave(f / 47 + slow2)
+
+  b = .15 + curtain * (.45 + .55 * ripple)
+
+  // Stars. First scramble the pixel number into a number between 0 and 1 that
+  // looks random but stays the same from frame to frame. Then each chosen
+  // pixel gets a quick soft flash, on its own schedule.
+  r = (wave(index * .618034) * 97.3) % 1
+  c = r * 31 + t1 + t2 * (1 + floor(r * 9) % 2)
+  glint = square(r, sparkle) * square(c, .125) * triangle(c * 8)
+
+  // Brightness is a dial that keeps turning past full: 0..1 runs from off up
+  // to full color, and 1..2 washes the color out, reaching pure white at 2.
+  if (b < 0) { b = 0 }
+  if (b > 2) { b = 2 }
+  b = b + glint * (2 - b) // A sparkle pushes the pixel toward white
+  s = 1
+  if (b > 1) {
+    s = 2 - b
+    b = 1
+  }
+  hsv(h, s, b * b * b) // Cubing makes dim values dimmer, so glows and fades look natural
+}
