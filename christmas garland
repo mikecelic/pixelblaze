@@ -1,0 +1,65 @@
+/*
+  Christmas 4: Christmas Tree
+  Green boughs hung with gold and red ornaments that gently pulse, with
+  white sparkles like tinsel. Written for one long string of LEDs.
+
+  Built from the tools in the example patterns: square() picks out the
+  ornaments, triangle() makes them glow from the center, and wave() moves a
+  slow shimmer of light through the boughs.
+*/
+
+// How many pixels make one "bulb". Odd numbers look best.
+// Use 1 if your LEDs are separate bulbs spaced apart, 3 or 5 if they sit close together on a strip.
+var bulbSize = 3
+
+var speed = 1     // Animation speed
+var sparkle = .25 // How many of the pixels take turns sparkling white
+var t1 = 0, t2 = 0
+
+// Far left is normal speed, far right is 2.5 times faster
+export function sliderSpeed(x) { speed = 1 + 1.5 * x }
+
+// Far left is a light dusting of sparkles, far right is every pixel sparkling
+export function sliderSparkle(x) { sparkle = .25 + .75 * x }
+
+export function beforeRender(delta) {
+  // Accumulate two clocks that loop 0..1 at different rates
+  t1 = (t1 + delta * speed / 8000) % 1 // About every 8 seconds
+  t2 = (t2 + delta * speed / 3000) % 1 // About every 3 seconds
+}
+
+export function render(index) {
+  f = (index + .5) / bulbSize // This pixel's position, counted in bulbs
+
+  // Scramble the bulb number into a number between 0 and 1 that looks random
+  // but stays the same from frame to frame. Every pixel in a bulb shares it.
+  rb = (wave(floor(f) * .618034) * 97.3) % 1
+
+  ornament = square(f / 4, .25) // 1 on every fourth bulb, 0 on the boughs in between
+  gold = square(f / 8, .5)      // 1 on every other ornament, so they alternate gold and red
+
+  // Boughs are green (1/3). Ornaments are gold (.1) or red (0).
+  h = 1 / 3 - ornament * (1 / 3 - gold * .1)
+
+  // Boughs: dim, with a slow wave of light drifting through them.
+  // Ornaments: add a glow from the center of the bulb that gently pulses.
+  b = .3 + .15 * wave(f / 10 - t1) + ornament * triangle(f) * (.4 + .3 * wave(rb + t2))
+
+  // Sparkles. Scramble the pixel number the same way, then give each chosen
+  // pixel a quick soft flash, on its own schedule.
+  r = (wave(index * .618034) * 97.3) % 1
+  c = r * 31 + t1 + t2 * (1 + floor(r * 9) % 2)
+  glint = square(r, sparkle) * square(c, .125) * triangle(c * 8)
+
+  // Brightness is a dial that keeps turning past full: 0..1 runs from off up
+  // to full color, and 1..2 washes the color out, reaching pure white at 2.
+  if (b < 0) { b = 0 }
+  if (b > 2) { b = 2 }
+  b = b + glint * (2 - b) // A sparkle pushes the pixel toward white
+  s = 1
+  if (b > 1) {
+    s = 2 - b
+    b = 1
+  }
+  hsv(h, s, b * b * b) // Cubing makes dim values dimmer, so glows and fades look natural
+}
